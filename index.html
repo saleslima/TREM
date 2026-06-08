@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111827">
+  <meta name="description" content="PWA para escolher uma estação de trem de São Paulo e receber alarme com som e vibração a 200 metros do destino.">
+  <title>Alerta Estação SP</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-content">
+      <span class="badge">PWA • GPS • Offline</span>
+      <h1>Alerta Estação SP</h1>
+      <p>Escolha sua estação de destino. Quando faltar aproximadamente 200 metros, o celular toca, vibra e mostra um alerta.</p>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="card status-card" aria-live="polite">
+      <div>
+        <p class="eyebrow">Status</p>
+        <h2 id="statusTitle">Pronto para configurar</h2>
+        <p id="statusText">Selecione uma estação e toque em “Iniciar alerta”.</p>
+      </div>
+      <div class="status-dot" id="statusDot" aria-hidden="true"></div>
+    </section>
+
+    <section class="card monitor-card" id="selectedPanel" hidden>
+      <div class="destination-header">
+        <div>
+          <p class="eyebrow">Destino selecionado</p>
+          <h2 id="selectedName">—</h2>
+          <p id="selectedMeta" class="muted">—</p>
+        </div>
+        <button class="ghost-button" id="clearSelectedBtn" type="button">Trocar</button>
+      </div>
+
+      <div class="metrics-grid">
+        <div class="metric">
+          <span>Distância</span>
+          <strong id="distanceValue">—</strong>
+        </div>
+        <div class="metric">
+          <span>Precisão GPS</span>
+          <strong id="accuracyValue">—</strong>
+        </div>
+        <div class="metric">
+          <span>Alerta</span>
+          <strong id="radiusValue">200 m</strong>
+        </div>
+      </div>
+
+      <div class="map-panel">
+        <div class="map-header">
+          <div>
+            <p class="eyebrow">Mapa em tempo real</p>
+            <h3>Deslocamento até o destino</h3>
+          </div>
+          <button class="ghost-button compact-button" id="recenterMapBtn" type="button">Centralizar</button>
+        </div>
+        <div id="liveMap" class="live-map" role="application" aria-label="Mapa com sua posição em tempo real e a estação escolhida"></div>
+        <div class="map-footer">
+          <span id="mapStatus">Aguardando GPS...</span>
+          <a id="googleMapsLink" href="#" target="_blank" rel="noopener">Abrir no Google Maps</a>
+        </div>
+      </div>
+
+      <div class="progress-wrap" aria-label="progresso até o raio de alerta">
+        <div id="distanceProgress" class="progress-bar"></div>
+      </div>
+
+      <div class="action-row">
+        <button class="primary-button" id="startBtn" type="button">Iniciar alerta</button>
+        <button class="secondary-button" id="stopBtn" type="button" disabled>Parar monitoramento</button>
+      </div>
+      <div class="action-row compact">
+        <button class="ghost-button" id="testAlarmBtn" type="button">Testar alarme</button>
+        <button class="ghost-button" id="stopAlarmBtn" type="button" disabled>Parar alarme</button>
+      </div>
+    </section>
+
+    <section class="card settings-card">
+      <div class="settings-line">
+        <label for="radiusInput">Distância do alerta</label>
+        <div class="input-suffix">
+          <input id="radiusInput" type="number" value="200" min="100" max="1000" step="50" inputmode="numeric">
+          <span>m</span>
+        </div>
+      </div>
+      <label class="switch-row">
+        <input id="soundToggle" type="checkbox" checked>
+        <span>Som do alarme</span>
+      </label>
+      <label class="switch-row">
+        <input id="vibrateToggle" type="checkbox" checked>
+        <span>Vibração do celular</span>
+      </label>
+      <label class="switch-row">
+        <input id="wakeLockToggle" type="checkbox" checked>
+        <span>Manter a tela ativa durante a viagem</span>
+      </label>
+    </section>
+
+    <section class="card search-card">
+      <div class="section-title-row">
+        <div>
+          <p class="eyebrow">Estações</p>
+          <h2>Escolha o destino</h2>
+        </div>
+        <span id="stationCount" class="counter">0</span>
+      </div>
+
+      <label class="search-label" for="searchInput">Buscar estação</label>
+      <input id="searchInput" class="search-input" type="search" placeholder="Ex.: Brás, Luz, Osasco, Varginha..." autocomplete="off">
+
+      <div class="line-filters" id="lineFilters" aria-label="filtros por linha"></div>
+      <div class="station-list" id="stationList"></div>
+    </section>
+
+    <section class="card info-card">
+      <h2>Privacidade e limitações</h2>
+      <p>Sua localização é usada somente no aparelho para calcular a distância até a estação. O app salva no localStorage apenas destino, preferências e última leitura de GPS.</p>
+      <p>Para o alerta funcionar bem, mantenha o GPS ligado, a página aberta e, se possível, a tela ativa. Túneis, áreas cobertas, economia de bateria e sinal fraco podem atrasar ou impedir o aviso.</p>
+      <p>O botão de vibração depende do suporte do navegador e do aparelho. Em alguns celulares, especialmente iPhone/Safari, a vibração pode não funcionar via navegador.</p>
+    </section>
+  </main>
+
+  <div class="alarm-overlay" id="alarmOverlay" hidden role="dialog" aria-modal="true" aria-labelledby="alarmTitle">
+    <div class="alarm-box">
+      <div class="alarm-icon" aria-hidden="true">🔔</div>
+      <h2 id="alarmTitle">Você está chegando!</h2>
+      <p id="alarmMessage">Prepare-se para descer.</p>
+      <button class="primary-button danger" id="overlayStopAlarmBtn" type="button">Parar alarme</button>
+    </div>
+  </div>
+
+  <noscript>
+    <div class="noscript">Este aplicativo precisa de JavaScript para calcular a distância até a estação.</div>
+  </noscript>
+
+  <script src="data/stations.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
