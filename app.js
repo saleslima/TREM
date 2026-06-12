@@ -21,6 +21,7 @@
     destinationMarker: null,
     routeLine: null,
     alertCircle: null,
+    offlineMap: null,
     mapShouldFit: true,
     settings: {
       radius: 200,
@@ -140,50 +141,180 @@
     if (el.mapStatus) el.mapStatus.textContent = message;
   }
 
-  function mapAvailable() {
-    return Boolean(window.L && el.liveMap);
-  }
-
-  function makeMapIcon(type) {
-    if (!window.L) return undefined;
-    const content = type === 'destination' ? '🏁' : '●';
-    const className = type === 'destination' ? 'destination-marker' : 'live-marker';
-    return window.L.divIcon({
-      html: `<span class="${className}">${content}</span>`,
-      className: '',
-      iconSize: [30, 30],
-      iconAnchor: [15, 15],
-      popupAnchor: [0, -18]
-    });
+  function makeSvgElement(tag, attributes = {}) {
+    const element = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    Object.entries(attributes).forEach(([key, value]) => element.setAttribute(key, value));
+    return element;
   }
 
   function ensureMap() {
     if (!el.liveMap) return false;
-    if (!mapAvailable()) {
-      setMapStatus('Mapa indisponível. Verifique a internet para carregar o mapa.');
-      return false;
-    }
-    if (state.map) return true;
+    if (state.offlineMap) return true;
 
-    state.map = window.L.map(el.liveMap, {
-      zoomControl: true,
-      attributionControl: true
-    }).setView([-23.5505, -46.6333], 11);
+    el.liveMap.innerHTML = `
+      <div class="offline-map-shell" aria-label="Mapa local offline da viagem">
+        <svg class="offline-map-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <pattern id="offlineGrid" width="10" height="10" patternUnits="userSpaceOnUse">
+              <path d="M 10 0 L 0 0 0 10" class="offline-grid-line" />
+            </pattern>
+          </defs>
+          <rect x="0" y="0" width="100" height="100" class="offline-map-bg" />
+          <rect x="0" y="0" width="100" height="100" fill="url(#offlineGrid)" />
+          <g class="offline-stations-layer"></g>
+          <line class="offline-route-line" x1="0" y1="0" x2="0" y2="0" />
+          <circle class="offline-alert-radius" cx="0" cy="0" r="0" />
+          <circle class="offline-destination-point" cx="0" cy="0" r="2.3" />
+          <circle class="offline-user-point" cx="0" cy="0" r="2.1" />
+        </svg>
+        <div class="offline-map-label offline-map-user-label">Você</div>
+        <div class="offline-map-label offline-map-destination-label">Destino</div>
+        <div class="offline-map-note">Mapa local offline</div>
+      </div>
+    `;
 
-    window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; OpenStreetMap contributors'
-    }).addTo(state.map);
-
-    state.routeLine = window.L.polyline([], {
-      color: '#1d4ed8',
-      weight: 4,
-      opacity: 0.85,
-      dashArray: '8 10'
-    }).addTo(state.map);
-
-    window.setTimeout(() => state.map.invalidateSize(), 120);
+    state.offlineMap = {
+      shell: el.liveMap.querySelector('.offline-map-shell'),
+      stationLayer: el.liveMap.querySelector('.offline-stations-layer'),
+      routeLine: el.liveMap.querySelector('.offline-route-line'),
+      alertRadius: el.liveMap.querySelector('.offline-alert-radius'),
+      destinationPoint: el.liveMap.querySelector('.offline-destination-point'),
+      userPoint: el.liveMap.querySelector('.offline-user-point'),
+      userLabel: el.liveMap.querySelector('.offline-map-user-label'),
+      destinationLabel: el.liveMap.querySelector('.offline-map-destination-label')
+    };
+    setMapStatus('Mapa local carregado. A navegação por distância funciona offline usando GPS e coordenadas salvas.');
     return true;
+  }
+
+  function clearSvgLayer(layer) {
+    while (layer?.firstChild) layer.removeChild(layer.firstChild);
+  }
+
+  function getSelectedLineStations() {
+    if (!state.selectedStation) return [];
+    const selectedLines = new Set(state.selectedStation.lines);
+    return window.STATIONS.filter((station) => station.lines.some((line) => selectedLines.has(line)));
+  }
+
+  function getMapBounds(points) {
+    const validPoints = points.filter((point) => Number.isFinite(point?.lat) && Number.isFinite(point?.lon));
+    if (!validPoints.length) {
+      return { minLat: -23.8, maxLat: -23.4, minLon: -46.9, maxLon: -46.2 };
+    }
+
+    let minLat = Math.min(...validPoints.map((point) => point.lat));
+    let maxLat = Math.max(...validPoints.map((point) => point.lat));
+    let minLon = Math.min(...validPoints.map((point) => point.lon));
+    let maxLon = Math.max(...validPoints.map((point) => point.lon));
+
+    const latSpan = Math.max(maxLat - minLat, 0.008);
+    const lonSpan = Math.max(maxLon - minLon, 0.008);
+    const paddingLat = latSpan * 0.18;
+    const paddingLon = lonSpan * 0.18;
+
+    return {
+      minLat: minLat - paddingLat,
+      maxLat: maxLat + paddingLat,
+      minLon: minLon - paddingLon,
+      maxLon: maxLon + paddingLon
+    };
+  }
+
+  function projectToMap(point, bounds) {
+    const width = 100;
+    const height = 100;
+    const padding = 6;
+    const lonSpan = Math.max(bounds.maxLon - bounds.minLon, 0.000001);
+    const latSpan = Math.max(bounds.maxLat - bounds.minLat, 0.000001);
+    const x = padding + ((point.lon - bounds.minLon) / lonSpan) * (width - padding * 2);
+    const y = height - padding - ((point.lat - bounds.minLat) / latSpan) * (height - padding * 2);
+    return {
+      x: Math.max(padding, Math.min(width - padding, x)),
+      y: Math.max(padding, Math.min(height - padding, y))
+    };
+  }
+
+  function radiusMetersToMapUnits(radiusMeters, bounds) {
+    const latSpan = Math.max(bounds.maxLat - bounds.minLat, 0.000001);
+    const degrees = radiusMeters / 111320;
+    return Math.max(1.4, Math.min(18, (degrees / latSpan) * 88));
+  }
+
+  function placeMapLabel(label, point, text) {
+    if (!label || !point) return;
+    label.textContent = text;
+    label.style.left = `${point.x}%`;
+    label.style.top = `${point.y}%`;
+    label.hidden = false;
+  }
+
+  function hideMapElement(element) {
+    if (!element) return;
+    element.setAttribute('visibility', 'hidden');
+  }
+
+  function showMapElement(element) {
+    if (!element) return;
+    element.setAttribute('visibility', 'visible');
+  }
+
+  function drawOfflineMap(coords = state.lastPosition, distance = null) {
+    if (!state.selectedStation || !ensureMap()) return;
+
+    const station = state.selectedStation;
+    const lineStations = getSelectedLineStations();
+    const points = [...lineStations, station];
+    if (coords) points.push(coords);
+    const bounds = getMapBounds(points);
+    const destinationPoint = projectToMap(station, bounds);
+
+    clearSvgLayer(state.offlineMap.stationLayer);
+    lineStations.forEach((lineStation) => {
+      const p = projectToMap(lineStation, bounds);
+      const dot = makeSvgElement('circle', {
+        cx: p.x.toFixed(3),
+        cy: p.y.toFixed(3),
+        r: lineStation.id === station.id ? '1.65' : '1.05',
+        class: lineStation.id === station.id ? 'offline-station-dot selected' : 'offline-station-dot'
+      });
+      const title = makeSvgElement('title');
+      title.textContent = lineStation.name;
+      dot.appendChild(title);
+      state.offlineMap.stationLayer.appendChild(dot);
+    });
+
+    state.offlineMap.destinationPoint.setAttribute('cx', destinationPoint.x.toFixed(3));
+    state.offlineMap.destinationPoint.setAttribute('cy', destinationPoint.y.toFixed(3));
+    state.offlineMap.alertRadius.setAttribute('cx', destinationPoint.x.toFixed(3));
+    state.offlineMap.alertRadius.setAttribute('cy', destinationPoint.y.toFixed(3));
+    state.offlineMap.alertRadius.setAttribute('r', radiusMetersToMapUnits(state.settings.radius, bounds).toFixed(3));
+    showMapElement(state.offlineMap.destinationPoint);
+    showMapElement(state.offlineMap.alertRadius);
+    placeMapLabel(state.offlineMap.destinationLabel, destinationPoint, station.name);
+
+    if (coords) {
+      const userPoint = projectToMap(coords, bounds);
+      state.offlineMap.userPoint.setAttribute('cx', userPoint.x.toFixed(3));
+      state.offlineMap.userPoint.setAttribute('cy', userPoint.y.toFixed(3));
+      state.offlineMap.routeLine.setAttribute('x1', userPoint.x.toFixed(3));
+      state.offlineMap.routeLine.setAttribute('y1', userPoint.y.toFixed(3));
+      state.offlineMap.routeLine.setAttribute('x2', destinationPoint.x.toFixed(3));
+      state.offlineMap.routeLine.setAttribute('y2', destinationPoint.y.toFixed(3));
+      showMapElement(state.offlineMap.userPoint);
+      showMapElement(state.offlineMap.routeLine);
+      placeMapLabel(state.offlineMap.userLabel, userPoint, 'Você');
+    } else {
+      hideMapElement(state.offlineMap.userPoint);
+      hideMapElement(state.offlineMap.routeLine);
+      if (state.offlineMap.userLabel) state.offlineMap.userLabel.hidden = true;
+    }
+
+    updateGoogleMapsLink();
+    const distanceText = Number.isFinite(distance) ? formatMeters(distance) : '—';
+    const accuracyText = Number.isFinite(coords?.accuracy) ? formatMeters(coords.accuracy) : '—';
+    const mode = navigator.onLine ? 'online' : 'offline';
+    setMapStatus(`Mapa local ${mode} • distância: ${distanceText} • precisão GPS: ${accuracyText}`);
   }
 
   function updateGoogleMapsLink() {
@@ -194,15 +325,10 @@
   }
 
   function clearMap() {
-    if (!state.map) return;
-    [state.userMarker, state.destinationMarker, state.alertCircle].forEach((layer) => {
-      if (layer) state.map.removeLayer(layer);
-    });
-    state.userMarker = null;
-    state.destinationMarker = null;
-    state.alertCircle = null;
-    if (state.routeLine) state.routeLine.setLatLngs([]);
-    setMapStatus('Escolha uma estação para exibir no mapa.');
+    if (!el.liveMap) return;
+    el.liveMap.innerHTML = '';
+    state.offlineMap = null;
+    setMapStatus('Escolha uma estação para exibir no mapa local.');
   }
 
   function updateMapDestination() {
@@ -210,80 +336,26 @@
       clearMap();
       return;
     }
-    if (!ensureMap()) return;
 
-    const destination = state.selectedStation;
-    const destinationLatLng = [destination.lat, destination.lon];
-
-    if (!state.destinationMarker) {
-      state.destinationMarker = window.L.marker(destinationLatLng, { icon: makeMapIcon('destination') }).addTo(state.map);
-    } else {
-      state.destinationMarker.setLatLng(destinationLatLng);
-    }
-    state.destinationMarker.bindPopup(`<strong>${destination.name}</strong><br>${destination.city}`).openPopup();
-
-    if (!state.alertCircle) {
-      state.alertCircle = window.L.circle(destinationLatLng, {
-        radius: state.settings.radius,
-        color: '#dc2626',
-        fillColor: '#dc2626',
-        weight: 2,
-        opacity: 0.75,
-        fillOpacity: 0.12
-      }).addTo(state.map);
-    } else {
-      state.alertCircle.setLatLng(destinationLatLng);
-      state.alertCircle.setRadius(state.settings.radius);
-    }
-
-    updateGoogleMapsLink();
     if (state.lastPosition) {
-      const distance = haversineDistanceMeters(state.lastPosition, destination);
-      updateMapPosition(state.lastPosition, distance, false);
+      const distance = haversineDistanceMeters(state.lastPosition, state.selectedStation);
+      drawOfflineMap(state.lastPosition, distance);
     } else {
-      setMapStatus(`Destino no mapa: ${destination.name}. Inicie o alerta para ver seu deslocamento em tempo real.`);
-      state.map.setView(destinationLatLng, 15);
+      drawOfflineMap(null, null);
+      setMapStatus(`Destino carregado no mapa local: ${state.selectedStation.name}. Inicie o alerta para ver sua posição.`);
     }
-    window.setTimeout(() => state.map.invalidateSize(), 120);
   }
 
   function fitMapToTrip(force = false) {
-    if (!state.map || !state.selectedStation) return;
-    const points = [[state.selectedStation.lat, state.selectedStation.lon]];
-    if (state.lastPosition) points.push([state.lastPosition.lat, state.lastPosition.lon]);
-    const bounds = window.L.latLngBounds(points);
-    if (points.length === 1) {
-      state.map.setView(points[0], 15);
-      return;
-    }
-    if (force || state.mapShouldFit) {
-      state.map.fitBounds(bounds, { padding: [40, 40], maxZoom: 17 });
-      state.mapShouldFit = false;
-    }
+    if (!state.selectedStation) return;
+    state.mapShouldFit = false;
+    const distance = state.lastPosition ? haversineDistanceMeters(state.lastPosition, state.selectedStation) : null;
+    drawOfflineMap(state.lastPosition, distance);
   }
 
   function updateMapPosition(coords, distance = null, allowFit = true) {
-    if (!state.selectedStation || !ensureMap()) return;
-
-    const userLatLng = [coords.lat, coords.lon];
-    const destLatLng = [state.selectedStation.lat, state.selectedStation.lon];
-
-    if (!state.userMarker) {
-      state.userMarker = window.L.marker(userLatLng, { icon: makeMapIcon('user') }).addTo(state.map);
-    } else {
-      state.userMarker.setLatLng(userLatLng);
-    }
-    state.userMarker.bindPopup('Sua localização atual');
-
-    if (state.routeLine) state.routeLine.setLatLngs([userLatLng, destLatLng]);
-    if (state.alertCircle) state.alertCircle.setRadius(state.settings.radius);
-
-    updateGoogleMapsLink();
-    const distanceText = Number.isFinite(distance) ? formatMeters(distance) : '—';
-    const accuracyText = Number.isFinite(coords.accuracy) ? formatMeters(coords.accuracy) : '—';
-    setMapStatus(`Atualizando em tempo real • distância: ${distanceText} • precisão: ${accuracyText}`);
-
-    if (allowFit) fitMapToTrip();
+    if (!state.selectedStation) return;
+    drawOfflineMap(coords, distance);
   }
 
   function renderFilters() {

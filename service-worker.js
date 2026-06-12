@@ -1,4 +1,4 @@
-const CACHE_NAME = 'alerta-estacao-sp-v3';
+const CACHE_NAME = 'alerta-estacao-sp-v4';
 const ASSETS = [
   './',
   './index.html',
@@ -31,7 +31,7 @@ self.addEventListener('fetch', (event) => {
 
   const requestUrl = new URL(event.request.url);
 
-  // Deixa mapas, tiles e scripts externos seguirem pela rede para evitar cache excessivo.
+  // O app principal é local/offline. Requisições externas, se existirem, seguem pela rede.
   if (requestUrl.origin !== self.location.origin) return;
 
   event.respondWith(

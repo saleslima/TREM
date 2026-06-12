@@ -71,7 +71,7 @@ A geolocalização precisa de HTTPS. O GitHub Pages já fornece HTTPS, então é
 - A vibração depende do navegador e do aparelho. Em alguns celulares ela pode não funcionar.
 - A base `data/stations.js` é uma base inicial. Antes de uso público em produção, revise as coordenadas com uma fonte oficial ou uma base geográfica confiável.
 - O alerta considera a precisão do GPS e pode disparar um pouco antes do raio exato para reduzir o risco de perda da estação.
-- O mapa usa Leaflet com tiles do OpenStreetMap carregados pela internet. O alarme e a lista de estações continuam funcionando mesmo se o mapa não carregar.
+- O mapa local é desenhado em HTML/CSS/JS, sem Leaflet, tiles ou API externa obrigatória. O link para Google Maps permanece disponível somente como complemento online.
 - O link “Abrir no Google Maps” abre uma rota externa até a estação selecionada, quando o navegador permitir.
 
 ## Como alterar estações
@@ -95,17 +95,3 @@ Formato de cada item:
   integrations: ["Metrô Linha 3-Vermelha"]
 }
 ```
-
-## Privacidade
-
-O app não envia a localização para servidor. O cálculo é feito no próprio celular. O `localStorage` salva somente:
-
-- estação selecionada;
-- filtro escolhido;
-- busca digitada;
-- preferências de som, vibração, tela ativa e raio;
-- última posição lida pelo GPS.
-
-## Limitação técnica
-
-Este projeto é uma PWA estática. Para alerta em segundo plano com o celular bloqueado ou app fechado, normalmente seria necessário app nativo Android/iOS ou recursos de plataforma que navegadores móveis limitam por privacidade e economia de bateria.

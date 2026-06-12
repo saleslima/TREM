@@ -9,7 +9,6 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="assets/icon-192.png">
   <link rel="apple-touch-icon" href="assets/icon-192.png">
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -123,12 +122,6 @@
       <div class="station-list" id="stationList"></div>
     </section>
 
-    <section class="card info-card">
-      <h2>Privacidade e limitações</h2>
-      <p>Sua localização é usada somente no aparelho para calcular a distância até a estação. O app salva no localStorage apenas destino, preferências e última leitura de GPS.</p>
-      <p>Para o alerta funcionar bem, mantenha o GPS ligado, a página aberta e, se possível, a tela ativa. Túneis, áreas cobertas, economia de bateria e sinal fraco podem atrasar ou impedir o aviso.</p>
-      <p>O botão de vibração depende do suporte do navegador e do aparelho. Em alguns celulares, especialmente iPhone/Safari, a vibração pode não funcionar via navegador.</p>
-    </section>
   </main>
 
   <div class="alarm-overlay" id="alarmOverlay" hidden role="dialog" aria-modal="true" aria-labelledby="alarmTitle">
@@ -145,7 +138,6 @@
   </noscript>
 
   <script src="data/stations.js"></script>
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 /*
-  Base inicial de estações metropolitanas de São Paulo para o app Alerta Estação SP.
-  Cada estação possui latitude e longitude para cálculo de distância por GPS.
-  IMPORTANTE: revise/valide as coordenadas antes de uso público em produção.
+  Base local de estações metropolitanas de São Paulo para o app Alerta Estação SP.
+  Cada estação possui latitude e longitude usadas pelo cálculo offline de distância por GPS.
+  Revisão aplicada: coordenadas salvas no próprio projeto para evitar dependência de API externa.
 */
 window.LINE_DEFINITIONS = {
   "7": { name: "Linha 7-Rubi", color: "#B81D64", operator: "TIC Trens" },
@@ -14,8 +14,8 @@ window.LINE_DEFINITIONS = {
 };
 
 window.STATIONS = [
-  { id: "palmeiras-barra-funda", name: "Palmeiras-Barra Funda", lines: ["7","8","10","11"], city: "São Paulo", lat: -23.5271139, lon: -46.6596712, integrations: ["Metrô Linha 3-Vermelha", "Terminal rodoviário", "Ônibus"] },
-  { id: "julioprestes", name: "Júlio Prestes", lines: ["8"], city: "São Paulo", lat: -23.5340, lon: -46.6402, integrations: ["Luz a pé"] },
+  { id: "palmeiras-barra-funda", name: "Palmeiras-Barra Funda", lines: ["7","8","10","11"], city: "São Paulo", lat: -23.52597, lon: -46.66747, integrations: ["Metrô Linha 3-Vermelha", "Terminal rodoviário", "Ônibus"] },
+  { id: "julioprestes", name: "Júlio Prestes", lines: ["8"], city: "São Paulo", lat: -23.53418, lon: -46.64027, integrations: ["Luz a pé"] },
   { id: "luz", name: "Luz", lines: ["10","11"], city: "São Paulo", lat: -23.538548, lon: -46.6360091, integrations: ["Metrô Linha 1-Azul", "Metrô Linha 4-Amarela"] },
   { id: "bras", name: "Brás", lines: ["10","11","12"], city: "São Paulo", lat: -23.544917, lon: -46.616052, integrations: ["Metrô Linha 3-Vermelha"] },
   { id: "tatuape", name: "Tatuapé", lines: ["11","12"], city: "São Paulo", lat: -23.540188, lon: -46.576371, integrations: ["Metrô Linha 3-Vermelha", "Terminal de ônibus"] },
@@ -24,8 +24,8 @@ window.STATIONS = [
   { id: "pinheiros", name: "Pinheiros", lines: ["9"], city: "São Paulo", lat: -23.5659344, lon: -46.7010872, integrations: ["Metrô Linha 4-Amarela"] },
   { id: "santo-amaro", name: "Santo Amaro", lines: ["9"], city: "São Paulo", lat: -23.6556, lon: -46.7195, integrations: ["Metrô Linha 5-Lilás", "Terminal de ônibus"] },
 
-  { id: "agua-branca", name: "Água Branca", lines: ["7"], city: "São Paulo", lat: -23.5253, lon: -46.6892, integrations: ["Futura integração"] },
-  { id: "lapa-l7", name: "Lapa - Linha 7", lines: ["7"], city: "São Paulo", lat: -23.5209, lon: -46.7047, integrations: [] },
+  { id: "agua-branca", name: "Água Branca", lines: ["7"], city: "São Paulo", lat: -23.52564, lon: -46.68919, integrations: ["Futura integração"] },
+  { id: "lapa-l7", name: "Lapa - Linha 7", lines: ["7"], city: "São Paulo", lat: -23.52105, lon: -46.70463, integrations: [] },
   { id: "piqueri", name: "Piqueri", lines: ["7"], city: "São Paulo", lat: -23.5115, lon: -46.7032, integrations: [] },
   { id: "pirituba", name: "Pirituba", lines: ["7"], city: "São Paulo", lat: -23.4865, lon: -46.7241, integrations: ["Terminal de ônibus"] },
   { id: "vila-clarice", name: "Vila Clarice", lines: ["7"], city: "São Paulo", lat: -23.4728, lon: -46.7452, integrations: [] },
@@ -41,7 +41,7 @@ window.STATIONS = [
   { id: "varzea-paulista", name: "Várzea Paulista", lines: ["7"], city: "Várzea Paulista", lat: -23.2116, lon: -46.8281, integrations: [] },
   { id: "jundiai", name: "Jundiaí", lines: ["7"], city: "Jundiaí", lat: -23.1858, lon: -46.8840, integrations: ["Expresso Turístico"] },
 
-  { id: "lapa-l8", name: "Lapa - Linha 8", lines: ["8"], city: "São Paulo", lat: -23.5228, lon: -46.7047, integrations: [] },
+  { id: "lapa-l8", name: "Lapa - Linha 8", lines: ["8"], city: "São Paulo", lat: -23.52278, lon: -46.70484, integrations: [] },
   { id: "domingos-de-moraes", name: "Domingos de Moraes", lines: ["8"], city: "São Paulo", lat: -23.5225, lon: -46.7242, integrations: [] },
   { id: "imperatriz-leopoldina", name: "Imperatriz Leopoldina", lines: ["8"], city: "São Paulo", lat: -23.5263, lon: -46.7385, integrations: [] },
   { id: "presidente-altino", name: "Presidente Altino", lines: ["8","9"], city: "Osasco", lat: -23.5326, lon: -46.7629, integrations: [] },
@@ -116,6 +116,6 @@ window.STATIONS = [
   { id: "itaquaquecetuba", name: "Itaquaquecetuba", lines: ["12"], city: "Itaquaquecetuba", lat: -23.4862, lon: -46.3489, integrations: ["Terminal de ônibus"] },
   { id: "aracare", name: "Aracaré", lines: ["12"], city: "Itaquaquecetuba", lat: -23.5065, lon: -46.3310, integrations: [] },
 
-  { id: "guarulhos-cecap", name: "Guarulhos-Cecap", lines: ["13"], city: "Guarulhos", lat: -23.4629, lon: -46.4937, integrations: ["Ônibus EMTU"] },
-  { id: "aeroporto-guarulhos", name: "Aeroporto-Guarulhos", lines: ["13"], city: "Guarulhos", lat: -23.4327, lon: -46.4808, integrations: ["Airport Shuttle", "GRU Airport"] }
+  { id: "guarulhos-cecap", name: "Guarulhos-Cecap", lines: ["13"], city: "Guarulhos", lat: -23.46306, lon: -46.49363, integrations: ["Ônibus EMTU"] },
+  { id: "aeroporto-guarulhos", name: "Aeroporto-Guarulhos", lines: ["13"], city: "Guarulhos", lat: -23.43271, lon: -46.48084, integrations: ["Airport Shuttle", "GRU Airport"] }
 ];
